@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Midnight Balls</title>
+<meta name="description" content="One ball multiplies inside a clock until the glass breaks. Choose how many balls it takes.">
+<style>
+@font-face{font-family:Big;src:url(fonts/BigShoulders-Bold.ttf)}@font-face{font-family:Sans;src:url(fonts/InstrumentSans-Regular.ttf);font-weight:400}@font-face{font-family:Sans;src:url(fonts/InstrumentSans-Bold.ttf);font-weight:700}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:#1b35d8;color:#fff3d1;font:400 17px/1.45 Sans,sans-serif;transition:background .3s;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;padding:20px 16px;gap:12px}
+body.party{background:#c4271c}h1{font:700 clamp(36px,8vw,60px)/1 Big,sans-serif;margin:0;text-align:center}p{margin:6px 0 0;text-align:center;max-width:44ch}
+canvas{width:min(100%,calc(100dvh - 300px),720px);min-width:min(100%,280px);aspect-ratio:1;align-self:center}
+form{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:end}label{font-weight:700;font-size:15px}input{display:block;width:140px;margin-top:4px}
+input,button{font:700 26px/1 Big,sans-serif;height:52px;padding:0 16px;border:0;border-radius:0;background:#fff3d1;color:#0b1660}button{background:#ffd02e;cursor:pointer}:focus-visible{outline:3px solid #fff;outline-offset:3px}
+a{color:inherit}footer{text-align:center}
+</style></head><body>
+<header><h1 id="count" aria-live="off">1</h1><p id="say">When the hand hits a ball, it becomes two.</p></header>
+<canvas id="c" width="1200" height="1200" role="img" aria-label="A clock full of bouncing balls"></canvas>
+<footer><form id="f"><label>Break the glass at ball<input id="goal" type="number" min="10" max="3000" value="2027" required></label><button>Start again</button></form>
+<p>Made by Axiomyra with Claude. The code is free to use.</p></footer>
+<script type="module">
+import { createSim, breakTime } from './sim.js';
+import { drawClock, createFinale, drawFinale } from './draw.js';
+const $ = id => document.getElementById(id), g = $('c').getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let sim, end, fin, after, last, left;
+function start() {
+  const goal = Math.max(10, Math.min(3000, Math.round(+$('goal').value) || 2027)); $('goal').value = goal;
+  end = breakTime({ goal, turn: 1.12 }); sim = createSim({ goal, turn: 1.12 }); fin = null; after = 0; left = 0; last = performance.now(); document.body.className = ''; $('say').textContent = 'When the hand hits a ball, it becomes two.';
+  if (calm) while (!sim.broken) sim.step();
+}
+function frame(now) {
+  const dt = Math.min(1, (now - last) / 1000); last = now; left += dt; while (left > 1 / 60) { left -= 1 / 60; if (!sim.broken) sim.step(); else after += 1 / 60; }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1200, 1200); g.translate(600, 600); $('count').textContent = sim.n.toLocaleString('en-US');
+  if (!sim.broken) drawClock(g, sim, end);
+  else { if (!fin) { const s = String(sim.goal); fin = createFinale(sim, end, s.length === 4 ? [s.slice(0, 2), s.slice(2)] : [s], { font: 'Big' }); document.body.className = 'party'; $('say').textContent = `Ball ${sim.goal.toLocaleString('en-US')} broke the glass.`; } drawFinale(g, fin, calm ? 9 : after, { wave: calm ? 0 : 1 }); }
+  requestAnimationFrame(frame);
+}
+$('f').onsubmit = e => { e.preventDefault(); start(); };
+document.fonts.load('50px Big').then(() => { start(); requestAnimationFrame(frame); });
+</script></body></html>
